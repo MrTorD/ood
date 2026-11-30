@@ -40,15 +40,7 @@ public:
 			std::string shapeName;
 			ss >> shapeName;
 
-			if (!SHAPES_MAP.contains(shapeName))
-			{
-				throw std::invalid_argument("Invalid shape name occured");
-			}
-
-			auto shapeData = ReadShapeData(ss);
-			auto shape = SHAPES_MAP.at(shapeName)(shapeData);
-
-			pic->AddShape(std::move(shape));
+			pic->AddShape(ReadShape(shapeName, ss, file));
 		}
 
 		return pic;
@@ -78,8 +70,12 @@ private:
 
 	void Visit(const GroupShape& gr) override
 	{
-		// [ ] Реалиовать сохранение в файл 
-		m_file << std::format("WIP");
+		m_file << std::format("group {}\n", gr.GetShapeCount());
+
+		for (int i = 0; i < gr.GetShapeCount(); i++)
+		{
+			gr.GetShape(i).Accept(*this);
+		}
 	}
 
 	struct ShapeData
@@ -87,6 +83,55 @@ private:
 		std::vector<float> bounds;
 		Color color;
 	};
+
+	static std::unique_ptr<IShape> ReadShape(const std::string& shapeName, std::stringstream& ss, std::ifstream& file)
+	{
+		std::unique_ptr<IShape> shape;
+		if (shapeName == "group")
+		{
+			int groupCount;
+			ss >> groupCount;
+			if (ss.fail())
+			{
+				throw std::invalid_argument("Invalid count of shapes in group");
+			}
+
+			shape = ReadGroup(file, groupCount);
+		}
+		else
+		{
+			if (!SHAPES_MAP.contains(shapeName))
+			{
+				throw std::invalid_argument("Invalid shape name occured");
+			}
+
+			auto shapeData = ReadShapeData(ss);
+			shape = SHAPES_MAP.at(shapeName)(shapeData);
+		}
+
+		return shape;
+	}
+
+	static std::unique_ptr<GroupShape> ReadGroup(std::ifstream& file, int shapesCount)
+	{
+		auto group = std::make_unique<GroupShape>();
+		std::string str;
+		for (int i = 0; i < shapesCount; i++)
+		{
+			if (!std::getline(file, str))
+			{
+				throw std::invalid_argument("Should be strings with shapes info, file end reached");
+			}
+
+			std::stringstream ss(str);
+			std::string shapeName;
+			ss >> shapeName;
+
+			group->AddShape(ReadShape(shapeName, ss, file));
+		}
+
+		return group;
+	}
 
 	static ShapeData ReadShapeData(std::stringstream& ss)
 	{

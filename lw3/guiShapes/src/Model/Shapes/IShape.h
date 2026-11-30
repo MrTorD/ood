@@ -5,12 +5,15 @@
 #include "IShapeVisitor.h"
 #include <memory>
 
+class GroupShape;
+
 class IShape
 // [ ]: Добавить метод GetGroup возвращающий ptr и избавиться от dynamic_cast
 {
 public:
 	virtual Bounds GetBounds() const = 0;
 	virtual void ShiftBy(Bounds offset) = 0;
+	virtual GroupShape* GetAsGroup() = 0;
 
 	virtual Color GetColor() const = 0;
 	virtual Point GetTimeline() const = 0;

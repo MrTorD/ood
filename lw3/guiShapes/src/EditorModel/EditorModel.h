@@ -198,7 +198,7 @@ public:
 		}
 
 		if (groupIndex == m_shapes.size()
-			|| !dynamic_cast<GroupShape*>(&m_shapes[groupIndex]->GetDomainShape()))
+			|| !m_shapes[groupIndex]->GetDomainShape().GetAsGroup())
 		{
 			return;
 		}
@@ -472,7 +472,7 @@ private:
 
 	void ClampOffset(IShape& shape, Bounds& offset)
 	{
-		if (auto group = dynamic_cast<GroupShape*>(&shape); group)
+		if (auto* group = shape.GetAsGroup(); group)
 		{
 			for (size_t i = 0; i < group->GetShapeCount(); i++)
 			{

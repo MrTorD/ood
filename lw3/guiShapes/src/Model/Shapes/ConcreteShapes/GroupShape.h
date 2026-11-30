@@ -7,6 +7,11 @@
 class GroupShape : public Visitable<GroupShape, IShape>
 {
 public:
+	GroupShape* GetAsGroup() override
+	{
+		return this;
+	}
+
 	size_t GetShapeCount() const noexcept
 	{
 		return m_children.GetShapesCount();

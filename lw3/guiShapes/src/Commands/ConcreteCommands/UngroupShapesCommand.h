@@ -11,7 +11,7 @@ public:
 		: m_picture(picture)
 		, m_groupIndex(groupIndex)
 	{
-		auto* group = dynamic_cast<GroupShape*>(&picture.GetShape(groupIndex));
+		auto* group = picture.GetShape(groupIndex).GetAsGroup();
 		if (!group || group->GetShapeCount() == 0)
 		{
 			throw std::invalid_argument("Expected a non-empty top-level group");

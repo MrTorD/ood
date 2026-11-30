@@ -11,6 +11,11 @@ class Shape : public IShape
 public:
 	virtual void SetBounds(Bounds bounds) = 0;
 
+	GroupShape* GetAsGroup() override
+	{
+		return nullptr;
+	}
+
 	Point GetTimeline() const override
 	{
 		return m_timeline;
