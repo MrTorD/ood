@@ -41,8 +41,19 @@ public:
 	{
 		if (auto path = pfd::open_file("Select a file", ".").result(); !path.empty())
 		{
-			auto picture = PictureSerializer::Deserialize(path[0]);
-			m_reopenWindow(std::move(picture));
+			try
+			{
+				auto picture = PictureSerializer::Deserialize(path[0]);
+				m_reopenWindow(std::move(picture));
+			}
+			catch (std::invalid_argument& e)
+			{
+				std::cout << e.what() << '\n';
+			}
+			catch (std::out_of_range& e)
+			{
+				std::cout << e.what() << '\n';
+			}
 		}
 	}
 
