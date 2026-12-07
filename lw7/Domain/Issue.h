@@ -6,9 +6,7 @@ class Issue
 {
 public:
 	Issue(uint32_t copyId, uint32_t readerId, int startDate, int endDate)
-		// TODO: Temp
-		: m_id(0)
-		, m_copyId(copyId)
+		: m_copyId(copyId)
 		, m_readerId(readerId)
 		, m_startDate(startDate)
 		, m_endDate(endDate)
@@ -17,11 +15,6 @@ public:
 		{
 			throw InvalidIssueException("Start date can't be greater than end date");
 		}
-	}
-
-	uint32_t GetId() const
-	{
-		return m_id;
 	}
 
 	uint32_t GetCopyId() const
@@ -45,7 +38,6 @@ public:
 	}
 
 private:
-	uint32_t m_id;
 	uint32_t m_copyId;
 	uint32_t m_readerId;
 	int m_startDate;

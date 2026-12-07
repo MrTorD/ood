@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CopyDto.h"
 #include "ICopyRepository.h"
 #include "IReaderRepository.h"
 #include "IssueDto.h"
@@ -21,17 +22,7 @@ public:
 		m_readerRepository->SaveReader(Reader(id, name));
 	}
 
-	Copy GetCopy(uint32_t copyId) const
-	{
-		return m_copyRepository->GetCopy(copyId);
-	}
-
-	void CreateCopy(uint32_t id)
-	{
-		m_copyRepository->SaveCopy(Copy(id));
-	}
-
-	std::vector<IssueDto> GetIssues(uint32_t copyId) const
+	CopyDto GetCopy(uint32_t copyId) const
 	{
 		auto copy = m_copyRepository->GetCopy(copyId);
 		auto& issues = copy.GetIssues();
@@ -41,14 +32,20 @@ public:
 		for (auto& issue : issues)
 		{
 			issueDtos.emplace_back(
-				issue.GetId(),
 				issue.GetCopyId(),
 				issue.GetReaderId(),
 				issue.GetStartDate(),
 				issue.GetEndDate());
 		}
 
-		return issueDtos;
+		auto activeIssue = copy.IsIssued() ? std::optional(issueDtos.back()) : std::nullopt;
+
+		return { copy.GetId(), std::move(issueDtos), activeIssue };
+	}
+
+	void CreateCopy(uint32_t id)
+	{
+		m_copyRepository->SaveCopy(Copy(id));
 	}
 
 	void CreateIssue(uint32_t copyId, uint32_t readerId, int startDate, int endDate) const

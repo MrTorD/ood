@@ -4,9 +4,8 @@
 
 struct IssueDto
 {
-	uint32_t id;
-	uint32_t m_copyId;
-	uint32_t m_readerId;
-	int m_startDate;
-	int m_endDate;
+	uint32_t copyId;
+	uint32_t readerId;
+	int startDate;
+	int endDate;
 };

@@ -7,6 +7,8 @@
 class IssueFixture : public ::testing::Test
 {
 public:
+	BookService service;
+
 	IssueFixture()
 		: service(std::make_unique<CopyRepository>(), std::make_unique<ReaderRepository>())
 	{
@@ -15,23 +17,23 @@ public:
 		service.CreateIssue(0, 0, 0, 10);
 	}
 
-	BookService service;
+	void AssertIssue(const IssueDto& issue, uint32_t copyId, uint32_t readerId, int startDate, int endDate)
+	{
+		ASSERT_EQ(issue.copyId, copyId);
+		ASSERT_EQ(issue.readerId, readerId);
+		ASSERT_EQ(issue.startDate, startDate);
+		ASSERT_EQ(issue.endDate, endDate);
+	}
 };
 
 TEST_F(IssueFixture, CreateIssue)
 {
-	auto issues = service.GetIssues(0);
-
-	ASSERT_EQ(issues.size(), 1);
-	ASSERT_EQ(issues[0].id, 0);
+	AssertIssue(service.GetCopy(0).issues[0], 0, 0, 0, 10);
 }
 
 TEST_F(IssueFixture, CreateIssueWhileAlreadyActive)
 {
-	auto issues = service.GetIssues(0);
-
-	ASSERT_EQ(issues.size(), 1);
-	ASSERT_EQ(issues[0].id, 0);
+	ASSERT_THROW(service.CreateIssue(0, 0, 20, 40), InvalidIssueException);
 }
 
 TEST_F(IssueFixture, CreateIssueOnUnexistingCopy)
@@ -47,11 +49,15 @@ TEST_F(IssueFixture, CreateIssueWithUnexistingReader)
 TEST_F(IssueFixture, CancelIssueAndCreateNewOne)
 {
 	service.CancelIssue(0);
+	auto copy = service.GetCopy(0);
+	auto issues = copy.issues;
 
-	ASSERT_EQ(service.GetCopy(0).IsIssued(), false);
+	ASSERT_EQ(issues.size(), 1);
+	AssertIssue(issues[0], 0, 0, 0, 10);
+	ASSERT_EQ(copy.activeIssue.has_value(), false);
 
 	service.CreateIssue(0, 0, 0, 10);
-	ASSERT_EQ(service.GetCopy(0).IsIssued(), true);
+	ASSERT_EQ(service.GetCopy(0).activeIssue.has_value(), true);
 }
 
 TEST_F(IssueFixture, CreateIssueWithInvalidInterval)

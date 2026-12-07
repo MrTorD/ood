@@ -22,6 +22,13 @@ public:
 		return m_issues;
 	}
 
+	std::optional<Issue> GetActiveIssue() const
+	{
+		return m_activeIssue
+			? std::optional(*m_activeIssue)
+			: std::nullopt;
+	}
+
 	bool IsIssued() const
 	{
 		return m_activeIssue != nullptr;
