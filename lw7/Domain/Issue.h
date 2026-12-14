@@ -5,11 +5,12 @@
 class Issue
 {
 public:
-	Issue(uint32_t copyId, uint32_t readerId, int startDate, int endDate)
-		: m_copyId(copyId)
+	Issue(uint32_t bookId, uint32_t readerId, unsigned startDate, unsigned endDate)
+		: m_bookId(bookId)
 		, m_readerId(readerId)
 		, m_startDate(startDate)
 		, m_endDate(endDate)
+		, m_wasRenewed(false)
 	{
 		if (startDate >= endDate)
 		{
@@ -17,9 +18,9 @@ public:
 		}
 	}
 
-	uint32_t GetCopyId() const
+	uint32_t GetBookId() const
 	{
-		return m_copyId;
+		return m_bookId;
 	}
 
 	uint32_t GetReaderId() const
@@ -27,19 +28,31 @@ public:
 		return m_readerId;
 	}
 
-	uint32_t GetStartDate() const
+	unsigned GetStartDate() const
 	{
 		return m_startDate;
 	}
 
-	uint32_t GetEndDate() const
+	unsigned GetEndDate() const
 	{
 		return m_endDate;
 	}
 
+	void Renew(int renewPeriod)
+	{
+		if (m_wasRenewed)
+		{
+			throw InvalidIssueException("This issue was already renewed");
+		}
+
+		m_endDate += renewPeriod;
+		m_wasRenewed = true;
+	}
+
 private:
-	uint32_t m_copyId;
+	uint32_t m_bookId;
 	uint32_t m_readerId;
-	int m_startDate;
-	int m_endDate;
+	unsigned m_startDate;
+	unsigned m_endDate;
+	bool m_wasRenewed;
 };

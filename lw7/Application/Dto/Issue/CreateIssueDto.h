@@ -2,9 +2,9 @@
 
 #include <cstdint>
 
-struct IssueDto
+struct CreateIssueDto
 {
-	uint32_t copyId;
+	uint32_t bookId;
 	uint32_t readerId;
 	int startDate;
 	int endDate;

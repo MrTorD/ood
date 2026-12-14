@@ -1,7 +1,10 @@
 #pragma once
 
-#include "CopyDto.h"
-#include "ICopyRepository.h"
+#include "BookDto.h"
+#include "CreateBookDto.h"
+#include "CreateIssueDto.h"
+#include "CreateReaderDto.h"
+#include "IBookRepository.h"
 #include "IReaderRepository.h"
 #include "IssueDto.h"
 #include "NotFoundException.h"
@@ -11,64 +14,87 @@
 class BookService
 {
 public:
-	BookService(std::unique_ptr<ICopyRepository> copyRepository, std::unique_ptr<IReaderRepository> readerRepository)
-		: m_copyRepository(std::move(copyRepository))
-		, m_readerRepository(std::move(readerRepository))
+	BookService(std::shared_ptr<IBookRepository> bookRepository, std::shared_ptr<IReaderRepository> readerRepository)
+		: m_bookRepository(bookRepository)
+		, m_readerRepository(readerRepository)
 	{
 	}
 
-	void CreateReader(uint32_t id, const std::string& name)
+	BookDto GetBook(uint32_t bookId) const
 	{
-		m_readerRepository->SaveReader(Reader(id, name));
-	}
-
-	CopyDto GetCopy(uint32_t copyId) const
-	{
-		auto copy = m_copyRepository->GetCopy(copyId);
-		auto& issues = copy.GetIssues();
+		auto book = m_bookRepository->GetBook(bookId);
+		auto& issues = book.GetIssues();
 
 		std::vector<IssueDto> issueDtos;
 		issueDtos.reserve(issues.size());
 		for (auto& issue : issues)
 		{
 			issueDtos.emplace_back(
-				issue.GetCopyId(),
+				issue.GetBookId(),
 				issue.GetReaderId(),
 				issue.GetStartDate(),
 				issue.GetEndDate());
 		}
 
-		auto activeIssue = copy.IsIssued() ? std::optional(issueDtos.back()) : std::nullopt;
+		auto activeIssue = book.IsIssued() ? std::optional(issueDtos.back()) : std::nullopt;
 
-		return { copy.GetId(), std::move(issueDtos), activeIssue };
+		return { book.GetId(), book.GetName(), book.GetAuthorName(), std::move(issueDtos), activeIssue };
 	}
 
-	void CreateCopy(uint32_t id)
+	uint32_t CreateBook(CreateBookDto dto)
 	{
-		m_copyRepository->SaveCopy(Copy(id));
+		return m_bookRepository->CreateBook(dto.name, dto.authorName);
 	}
 
-	void CreateIssue(uint32_t copyId, uint32_t readerId, int startDate, int endDate) const
+	void RemoveBook(uint32_t id)
 	{
-		if (!m_readerRepository->IsReaderExists(readerId))
+		m_bookRepository->RemoveBook(id);
+	}
+
+	std::vector<IssueDto> GetReaderIssues(uint32_t readerId)
+	{
+		auto issues = m_bookRepository->GetReaderIssues(readerId);
+		std::vector<IssueDto> dtos;
+		dtos.reserve(issues.size());
+		for (auto& issue : issues)
 		{
-			throw NotFoundException(std::format("Reader with id: {} doesn't exist", readerId));
+			dtos.push_back(IssueDto(issue.GetBookId(), issue.GetReaderId(), issue.GetStartDate(), issue.GetEndDate()));
 		}
 
-		auto copy = m_copyRepository->GetCopy(copyId);
-		copy.MakeIssue(readerId, startDate, endDate);
-
-		m_copyRepository->SaveCopy(std::move(copy));
+		return dtos;
 	}
 
-	void CancelIssue(uint32_t copyId) const
+	void CreateIssue(CreateIssueDto dto) const
 	{
-		auto copy = m_copyRepository->GetCopy(copyId);
-		copy.CloseIssue();
-		m_copyRepository->SaveCopy(std::move(copy));
+		auto [bookId, readerId, startDate, endDate] = dto;
+		Reader reader = m_readerRepository->GetReader(readerId);
+
+		auto book = m_bookRepository->GetBook(bookId);
+		book.MakeIssue(reader, startDate, endDate);
+
+		m_readerRepository->SaveReader(std::move(reader));
+		m_bookRepository->SaveBook(std::move(book));
+	}
+
+	void RenewIssue(uint32_t bookId, int renewPeriod) const
+	{
+		Book book = m_bookRepository->GetBook(bookId);
+		book.RenewIssue(renewPeriod);
+	}
+
+	void CancelIssue(uint32_t bookId) const
+	{
+		auto book = m_bookRepository->GetBook(bookId);
+		uint32_t readerId = book.GetActiveIssue()->GetReaderId();
+
+		Reader reader = m_readerRepository->GetReader(readerId);
+
+		book.CloseIssue(reader);
+		m_bookRepository->SaveBook(std::move(book));
+		m_readerRepository->SaveReader(std::move(reader));
 	}
 
 private:
-	std::unique_ptr<ICopyRepository> m_copyRepository;
-	std::unique_ptr<IReaderRepository> m_readerRepository;
+	std::shared_ptr<IBookRepository> m_bookRepository;
+	std::shared_ptr<IReaderRepository> m_readerRepository;
 };

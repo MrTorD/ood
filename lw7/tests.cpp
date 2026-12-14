@@ -1,68 +1,158 @@
+#include "BookRepository.h"
 #include "BookService.h"
-#include "CopyRepository.h"
 #include "ReaderRepository.h"
+#include "ReaderService.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
-class IssueFixture : public ::testing::Test
+class Fixture : public ::testing::Test
 {
 public:
-	BookService service;
-
-	IssueFixture()
-		: service(std::make_unique<CopyRepository>(), std::make_unique<ReaderRepository>())
+	Fixture()
+		: m_readers(std::make_shared<ReaderRepository>())
+		, m_books(std::make_shared<BookRepository>())
+		, m_bookService(m_books, m_readers)
+		, m_readerService(m_readers)
 	{
-		service.CreateCopy(0);
-		service.CreateReader(0, "John");
-		service.CreateIssue(0, 0, 0, 10);
 	}
 
-	void AssertIssue(const IssueDto& issue, uint32_t copyId, uint32_t readerId, int startDate, int endDate)
+	void SetUp() override
 	{
-		ASSERT_EQ(issue.copyId, copyId);
-		ASSERT_EQ(issue.readerId, readerId);
-		ASSERT_EQ(issue.startDate, startDate);
-		ASSERT_EQ(issue.endDate, endDate);
+		auto readerId = m_readerService.CreateReader({ "Reader1, Author1" });
+		auto bookId = m_bookService.CreateBook({ "Book1" });
+		m_bookService.CreateIssue({ bookId, readerId, 10, 20 });
 	}
+
+	void TearDown() override
+	{
+		m_readers = std::make_shared<ReaderRepository>();
+		m_books = std::make_shared<BookRepository>();
+	}
+
+	BookService& GetBookService()
+	{
+		return m_bookService;
+	}
+
+	ReaderService& GetReaderService()
+	{
+		return m_readerService;
+	}
+
+private:
+	std::shared_ptr<IReaderRepository> m_readers;
+	std::shared_ptr<IBookRepository> m_books;
+	BookService m_bookService;
+	ReaderService m_readerService;
 };
 
-TEST_F(IssueFixture, CreateIssue)
+TEST_F(Fixture, CreateReader)
 {
-	AssertIssue(service.GetCopy(0).issues[0], 0, 0, 0, 10);
+	auto& readerService = GetReaderService();
+	uint32_t id = readerService.CreateReader({ "John" });
+	ASSERT_EQ(readerService.GetReader(id).id, id);
+	ASSERT_EQ(readerService.GetReader(id).name, "John");
 }
 
-TEST_F(IssueFixture, CreateIssueWhileAlreadyActive)
+TEST_F(Fixture, GetUnexistingReader)
 {
-	ASSERT_THROW(service.CreateIssue(0, 0, 20, 40), InvalidIssueException);
+	auto& service = GetReaderService();
+	ASSERT_THROW(service.GetReader(10), NotFoundException);
 }
 
-TEST_F(IssueFixture, CreateIssueOnUnexistingCopy)
+TEST_F(Fixture, CreateIssue)
 {
-	ASSERT_THROW(service.CreateIssue(1, 0, 0, 10), NotFoundException);
+	auto& bookService = GetBookService();
+	auto bookId = bookService.CreateBook({ "Exemplar", "Author" });
+	bookService.CreateIssue({ bookId, 1, 30, 40 });
+	auto issue = bookService.GetBook(bookId).activeIssue;
+	ASSERT_EQ(issue->bookId, bookId);
+	ASSERT_EQ(issue->readerId, 1);
+	ASSERT_EQ(issue->startDate, 30);
+	ASSERT_EQ(issue->endDate, 40);
 }
 
-TEST_F(IssueFixture, CreateIssueWithUnexistingReader)
+TEST_F(Fixture, CreateIssueWhileAlreadyActive)
 {
-	ASSERT_THROW(service.CreateIssue(0, 1, 0, 10), NotFoundException);
+	auto& service = GetBookService();
+	ASSERT_THROW(service.CreateIssue({ 1, 1, 20, 40 }), InvalidIssueException);
 }
 
-TEST_F(IssueFixture, CancelIssueAndCreateNewOne)
+TEST_F(Fixture, CreateIssueOnUnexistingBook)
 {
-	service.CancelIssue(0);
-	auto copy = service.GetCopy(0);
-	auto issues = copy.issues;
+	auto& service = GetBookService();
+	ASSERT_THROW(service.CreateIssue({ 0, 1, 0, 10 }), NotFoundException);
+}
 
+TEST_F(Fixture, CreateIssueWithUnexistingReader)
+{
+	auto& service = GetBookService();
+	ASSERT_THROW(service.CreateIssue({ 1, 0, 0, 10 }), NotFoundException);
+}
+
+TEST_F(Fixture, CancelIssueAndCreateNewOne)
+{
+	auto& service = GetBookService();
+	service.CancelIssue(1);
+	auto Book = service.GetBook(1);
+	auto issues = Book.issues;
 	ASSERT_EQ(issues.size(), 1);
-	AssertIssue(issues[0], 0, 0, 0, 10);
-	ASSERT_EQ(copy.activeIssue.has_value(), false);
-
-	service.CreateIssue(0, 0, 0, 10);
-	ASSERT_EQ(service.GetCopy(0).activeIssue.has_value(), true);
+	ASSERT_EQ(Book.activeIssue.has_value(), false);
+	service.CreateIssue({ 1, 1, 0, 10 });
+	ASSERT_EQ(service.GetBook(1).activeIssue.has_value(), true);
 }
 
-TEST_F(IssueFixture, CreateIssueWithInvalidInterval)
+TEST_F(Fixture, CreateIssueWithInvalidInterval)
 {
-	ASSERT_THROW(service.CreateIssue(0, 0, 10, 0), InvalidIssueException);
+	auto& service = GetBookService();
+	ASSERT_THROW(service.CreateIssue({ 1, 1, 10, 0 }), InvalidIssueException);
+}
+
+TEST_F(Fixture, RenewIssue)
+{
+	auto& service = GetBookService();
+	auto endDate = service.GetBook(1).activeIssue->endDate;
+	service.RenewIssue(1, 20);
+	ASSERT_EQ(service.GetBook(1).activeIssue->endDate, endDate + 20);
+}
+
+TEST_F(Fixture, RenewIssueSeveralTimes)
+{
+	auto& service = GetBookService();
+	auto endDate = service.GetBook(1).activeIssue->endDate;
+	service.RenewIssue(1, 20);
+	ASSERT_THROW(service.RenewIssue(1, 10), InvalidIssueException);
+}
+
+TEST_F(Fixture, RemoveBook)
+{
+	auto& service = GetBookService();
+	service.RemoveBook(1);
+	ASSERT_THROW(service.GetBook(1), NotFoundException);
+}
+
+TEST_F(Fixture, RemoveUnexistingBook)
+{
+	auto& service = GetBookService();
+	ASSERT_THROW(service.RemoveBook(10), NotFoundException);
+}
+
+TEST_F(Fixture, ReaderIssues)
+{
+	auto& service = GetBookService();
+	auto bookId1 = service.CreateBook({ "Book1", "Author1" });
+	auto bookId2 = service.CreateBook({ "Book2", "Author2" });
+	auto bookId3 = service.CreateBook({ "Book3", "Author3" });
+
+	service.CancelIssue(1);
+	service.CreateIssue({ bookId1, 1, 10, 20 });
+	service.CreateIssue({ bookId3, 1, 10, 20 });
+
+	auto issues = service.GetReaderIssues(1);
+
+	ASSERT_EQ(issues.size(), 2);
+	ASSERT_EQ(issues[0].bookId, bookId3);
+	ASSERT_EQ(issues[1].bookId, bookId1);
 }
 
 int main(int argc, char* argv[])
