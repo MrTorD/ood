@@ -11,5 +11,3 @@
   - [Лабораторная работа №6](https://github.com/alexey-malov/ood/blob/master/labs/06/README.md)
   - [Лабораторная работа №7](https://github.com/alexey-malov/ood/blob/master/labs/07/README.md)
   - [Лабораторная работа №8](https://github.com/alexey-malov/ood/blob/master/labs/08/README.md)
-  - [Лабораторная работа №9](https://github.com/alexey-malov/ood/blob/master/labs/09/README.md)
-  - [Лабораторная работа №10](https://github.com/alexey-malov/ood/blob/master/labs/10/README.md)
